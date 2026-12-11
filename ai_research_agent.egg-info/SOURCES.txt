@@ -1,0 +1,6 @@
+pyproject.toml
+ai_research_agent.egg-info/PKG-INFO
+ai_research_agent.egg-info/SOURCES.txt
+ai_research_agent.egg-info/dependency_links.txt
+ai_research_agent.egg-info/requires.txt
+ai_research_agent.egg-info/top_level.txt
