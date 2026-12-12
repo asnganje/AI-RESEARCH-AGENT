@@ -4,3 +4,12 @@ ai_research_agent.egg-info/SOURCES.txt
 ai_research_agent.egg-info/dependency_links.txt
 ai_research_agent.egg-info/requires.txt
 ai_research_agent.egg-info/top_level.txt
+app/__init__.py
+app/config.py
+app/database.py
+app/main.py
+app/models.py
+app/ollama.py
+app/schemas.py
+tests/test_config.py
+tests/test_health.py
