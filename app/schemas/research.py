@@ -13,6 +13,7 @@ class ResearchJobResponse(BaseModel):
     question: str
     status: str
     report: str | None = None
+    sources: list[dict] | None = None
     error: str | None = None
     created_at: datetime
     updated_at: datetime

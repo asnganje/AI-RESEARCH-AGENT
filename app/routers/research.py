@@ -1,15 +1,36 @@
+import asyncio
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_database_session
+from app.database import get_database_session, SessionLocal
+from app.browser.research import collect_sources_sync
 from app.models import ResearchJob
 from app.schemas import ResearchJobResponse, ResearchRequest
 
 router = APIRouter(prefix="/research", tags=["research"])
+
+
+async def run_browser_research(job_id: UUID, question: str) -> None:
+    async with SessionLocal() as session:
+        job = await session.get(ResearchJob, job_id)
+        if job is None:
+            return
+
+        job.status = "running"
+        await session.commit()
+
+        try:
+            job.sources = await asyncio.to_thread(collect_sources_sync, question)
+            job.status = "completed"
+        except Exception as exc:
+            job.status = "failed"
+            job.error = f"{type(exc).__name__}: {exc}"
+
+        await session.commit()
 
 
 @router.get("", response_model=list[ResearchJobResponse])
@@ -26,11 +47,13 @@ async def list_research_jobs(
 async def create_research_job(
     request: ResearchRequest,
     session: Annotated[AsyncSession, Depends(get_database_session)],
+    background_tasks: BackgroundTasks,
 ) -> ResearchJob:
-    job = ResearchJob(question=request.question)
+    job = ResearchJob(question=request.question, status="pending")
     session.add(job)
     await session.commit()
     await session.refresh(job)
+    background_tasks.add_task(run_browser_research, job.id, request.question)
     return job
 
 
