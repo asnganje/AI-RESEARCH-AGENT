@@ -1,6 +1,7 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,4 +31,15 @@ async def create_research_job(
     session.add(job)
     await session.commit()
     await session.refresh(job)
+    return job
+
+
+@router.get("/{job_id}", response_model=ResearchJobResponse)
+async def get_research_job(
+    job_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> ResearchJob:
+    job = await session.get(ResearchJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Research job not found")
     return job
