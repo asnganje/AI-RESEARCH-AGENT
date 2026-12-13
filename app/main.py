@@ -1,17 +1,11 @@
 from fastapi import FastAPI
 
 from app.config import settings
-from app.ollama import generate
-from app.schemas import GenerateRequest, GenerateResponse
+from app.routers.generate import router as generate_router
+from app.routers.health import router as health_router
+from app.routers.research import router as research_router
 
 app = FastAPI(title=settings.app_name)
-
-
-@app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.post("/generate", response_model=GenerateResponse)
-async def generate_text(request: GenerateRequest) -> GenerateResponse:
-    return GenerateResponse(response=await generate(request.prompt))
+app.include_router(health_router)
+app.include_router(generate_router)
+app.include_router(research_router)
