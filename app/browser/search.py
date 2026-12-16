@@ -1,55 +1,46 @@
-from urllib.parse import urlparse
+import asyncio
 
-from bs4 import BeautifulSoup
-from playwright.async_api import async_playwright
+from ddgs import DDGS
+from ddgs.exceptions import DDGSException
 
-from app.config import settings
+try:
+    from app.config import settings as _app_settings
+except ImportError:
+    _app_settings = None
+
+MAX_SEARCH_RESULTS: int = getattr(_app_settings, "max_search_results", 5)
 
 
-async def search_web(query: str) -> list[dict[str, str]]:
-    async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(
-            headless=settings.playwright_headless
-        )
-        try:
-            page = await browser.new_page(locale="en-US")
-            await page.goto(
-                "https://html.duckduckgo.com/html/",
-                wait_until="domcontentloaded",
-                timeout=30_000,
-            )
-            await page.fill('input[name="q"]', query)
-            await page.click('input[type="submit"]')
-            await page.wait_for_load_state("domcontentloaded")
-            html = await page.content()
-        finally:
-            await browser.close()
-
-    soup = BeautifulSoup(html, "lxml")
+def _run_ddgs(query: str, region: str, max_results: int) -> list[dict[str, str]]:
+    raw = DDGS().text(query, region=region, max_results=max_results) or []
     results: list[dict[str, str]] = []
-
-    for result in soup.select(".result"):
-        if len(results) >= settings.max_search_results:
-            break
-
-        title_element = result.select_one(".result__a")
-        snippet_element = result.select_one(".result__snippet")
-        if title_element is None:
-            continue
-
-        title = title_element.get_text(" ", strip=True)
-        url = title_element.get("href", "")
-        snippet = (
-            snippet_element.get_text(" ", strip=True)
-            if snippet_element is not None
-            else ""
-        )
-
-        if title and urlparse(url).netloc:
+    for item in raw:
+        url = str(item.get("href", "") or "").strip()
+        title = str(item.get("title", "") or "").strip()
+        snippet = str(item.get("body", "") or "").strip()
+        if title and url.startswith("http"):
             results.append({
                 "title": title,
                 "url": url,
                 "snippet": snippet,
             })
-
     return results
+
+
+def _sync_search(query: str, max_results: int) -> list[dict[str, str]]:
+    for region in ("us-en", "wt-wt"):
+        try:
+            results = _run_ddgs(query, region=region, max_results=max_results)
+            if results:
+                return results
+        except DDGSException:
+            continue
+    return []
+
+
+async def search_web(
+    query: str,
+    *,
+    max_results: int = MAX_SEARCH_RESULTS,
+) -> list[dict[str, str]]:
+    return await asyncio.to_thread(_sync_search, query, max_results)

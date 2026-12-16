@@ -3,6 +3,9 @@ from playwright.async_api import async_playwright
 
 
 async def extract_webpage(url: str, max_characters: int = 12_000) -> str:
+    if not url or not url.startswith(("http://", "https://")):
+        return ""
+
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True)
         try:
@@ -13,6 +16,8 @@ async def extract_webpage(url: str, max_characters: int = 12_000) -> str:
                 timeout=30_000,
             )
             html = await page.content()
+        except Exception:
+            return ""
         finally:
             await browser.close()
 

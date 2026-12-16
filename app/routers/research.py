@@ -6,8 +6,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_database_session, SessionLocal
 from app.browser.research import collect_sources_sync
+from app.database import SessionLocal, get_database_session
 from app.models import ResearchJob
 from app.schemas import ResearchJobResponse, ResearchRequest
 
